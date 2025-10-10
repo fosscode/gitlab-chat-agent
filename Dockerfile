@@ -1,11 +1,23 @@
-# GitLab Slack Agent Dockerfile
-FROM node:18-alpine
+# Ubuntu-based container with tools
+FROM ubuntu:25.04
 
 ARG TARGETARCH
 
-# Install dependencies and glab CLI
-RUN apk add --no-cache git curl bash wget tar && \
-    GLAB_VERSION=$(wget -qO- "https://api.github.com/repos/profclems/glab/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/') && \
+# Install Node.js, npm, and other dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    wget \
+    git \
+    tar \
+    bash \
+    ca-certificates \
+    && curl -fsSL https://deb.nodesource.com/setup_18.x | bash - \
+    && apt-get install -y nodejs \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install glab CLI
+RUN GLAB_VERSION=$(wget -qO- "https://api.github.com/repos/profclems/glab/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/') && \
     if [ "$TARGETARCH" = "arm64" ]; then ARCH="arm64"; else ARCH="x86_64"; fi && \
     wget -O /tmp/glab.tar.gz "https://github.com/profclems/glab/releases/latest/download/glab_${GLAB_VERSION}_Linux_${ARCH}.tar.gz" && \
     tar -xzf /tmp/glab.tar.gz -C /tmp && \
@@ -23,6 +35,9 @@ COPY package*.json ./
 # Install dependencies
 RUN npm install --production
 
+# Install additional npm packages
+RUN npm install -g claude-code opencode-ai fosscode
+
 # Copy application code
 COPY src ./src
 
@@ -30,8 +45,7 @@ COPY src ./src
 RUN mkdir -p /tmp/gitlab-repos
 
 # Create a non-root user
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001 && \
+RUN useradd -m -u 1001 nodejs && \
     mkdir -p /home/nodejs/.config/glab-cli && \
     chown -R nodejs:nodejs /app /tmp/gitlab-repos /home/nodejs
 
