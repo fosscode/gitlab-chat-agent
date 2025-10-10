@@ -1,10 +1,13 @@
 # GitLab Slack Agent Dockerfile
 FROM node:18-alpine
 
+ARG TARGETARCH
+
 # Install dependencies and glab CLI
 RUN apk add --no-cache git curl bash wget tar && \
     GLAB_VERSION=$(wget -qO- "https://api.github.com/repos/profclems/glab/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/') && \
-    wget -O /tmp/glab.tar.gz "https://github.com/profclems/glab/releases/latest/download/glab_${GLAB_VERSION}_Linux_x86_64.tar.gz" && \
+    if [ "$TARGETARCH" = "arm64" ]; then ARCH="arm64"; else ARCH="x86_64"; fi && \
+    wget -O /tmp/glab.tar.gz "https://github.com/profclems/glab/releases/latest/download/glab_${GLAB_VERSION}_Linux_${ARCH}.tar.gz" && \
     tar -xzf /tmp/glab.tar.gz -C /tmp && \
     mv /tmp/bin/glab /usr/local/bin/glab && \
     chmod +x /usr/local/bin/glab && \
