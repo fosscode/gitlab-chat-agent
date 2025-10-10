@@ -1,0 +1,73 @@
+services:
+  gitlab-slack-agent:
+    build: .
+    container_name: gitlab-slack-agent
+    restart: unless-stopped
+
+    # Singleton: only one instance
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+
+    environment:
+      # Slack Configuration
+      - SLACK_BOT_TOKEN=${SLACK_BOT_TOKEN}
+      - SLACK_APP_TOKEN=${SLACK_APP_TOKEN}
+      - SLACK_SIGNING_SECRET=${SLACK_SIGNING_SECRET}
+      - SLACK_CHANNEL_ID=${SLACK_CHANNEL_ID}
+
+      # Agent Configuration
+      - CLI_AGENT=${CLI_AGENT:-claude}
+      - REPO_BASE_PATH=${REPO_BASE_PATH:-/tmp/gitlab-repos}
+      - OPENCODE_SYSTEM_PROMPT=${OPENCODE_SYSTEM_PROMPT:-}
+
+      # LLM Configuration
+      - LLM_ENABLED=true
+      - LLM_MODEL=grok-code-fast
+
+      # GitLab Configuration (optional)
+      - GITLAB_HOST=${GITLAB_HOST:-https://gitlab.com}
+      - GITLAB_TOKEN=${GITLAB_TOKEN:-}
+      - GITLAB_DEFAULT_PROJECT=${GITLAB_DEFAULT_PROJECT:-}
+      - GITLAB_PROJECT_ALIASES=${GITLAB_PROJECT_ALIASES:-{}}
+
+    volumes:
+      # Mount .env file for configuration
+      - ./.env:/app/.env:ro
+
+      # Persist cloned repositories
+      - gitlab-repos:/tmp/gitlab-repos
+
+      # Mount glab config for authentication (if exists)
+      - ${HOME}/.config/glab:/home/nodejs/.config/glab:ro
+
+      # Mount git config if needed (if exists)
+      - ${HOME}/.gitconfig:/home/nodejs/.gitconfig:ro
+
+    # Network mode: bridge (default)
+    networks:
+      - gitlab-agent-network
+
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    # Labels for organization
+    labels:
+      com.gitlab-slack-agent.description: "Automated GitLab pipeline fixer"
+      com.gitlab-slack-agent.version: "1.0.0"
+
+volumes:
+  gitlab-repos:
+    driver: local
+
+networks:
+  gitlab-agent-network:
+    driver: bridge
