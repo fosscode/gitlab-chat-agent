@@ -294,6 +294,44 @@ export function getRepoPath(projectPath) {
 }
 
 /**
+ * Adds a comment to a GitLab merge request
+ */
+export async function commentOnMR(projectPath, mrNumber, comment) {
+  try {
+    const resolvedPath = resolveProjectPath(projectPath);
+    const { stdout } = await runGlabCommand(
+      `glab mr note ${mrNumber} --repo ${resolvedPath} --message "${comment}"`
+    );
+    return {
+      success: true,
+      output: stdout.trim(),
+    };
+  } catch (error) {
+    console.error('Error commenting on MR:', error);
+    throw new Error(`Failed to comment on MR !${mrNumber}: ${error.message}`);
+  }
+}
+
+/**
+ * Adds a comment to a GitLab issue
+ */
+export async function commentOnIssue(projectPath, issueNumber, comment) {
+  try {
+    const resolvedPath = resolveProjectPath(projectPath);
+    const { stdout } = await runGlabCommand(
+      `glab issue note ${issueNumber} --repo ${resolvedPath} --message "${comment}"`
+    );
+    return {
+      success: true,
+      output: stdout.trim(),
+    };
+  } catch (error) {
+    console.error('Error commenting on issue:', error);
+    throw new Error(`Failed to comment on issue #${issueNumber}: ${error.message}`);
+  }
+}
+
+/**
  * Ensures a repository is cloned and up to date
  */
 export async function ensureRepoCloned(projectPath, logger) {

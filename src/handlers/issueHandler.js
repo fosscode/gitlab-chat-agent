@@ -1,4 +1,4 @@
-import { createIssue, closeIssue, getIssue, listIssues } from '../utils/gitlab.js';
+import { createIssue, closeIssue, getIssue, listIssues, commentOnIssue } from '../utils/gitlab.js';
 import { runCLIAgent } from '../agents/cliAgent.js';
 
 /**
@@ -19,6 +19,14 @@ export async function handleCreateIssue(issueInfo, message, client, logger) {
     const result = await createIssue(projectPath, title, description || '');
 
     if (result.success && result.issueNumber) {
+      // Add a comment to the issue
+      try {
+        await commentOnIssue(projectPath, result.issueNumber, `📝 **Issue created via Slack**\n\nThis issue was created through a Slack command.\n\n*Requested by:* <@${message.user}>`);
+        logger.info(`Added comment to issue #${result.issueNumber}`);
+      } catch (commentError) {
+        logger.warn(`Failed to comment on issue #${result.issueNumber}:`, commentError);
+      }
+
       await client.chat.update({
         channel: message.channel,
         ts: initialMessage.ts,
